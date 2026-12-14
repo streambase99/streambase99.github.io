@@ -135,6 +135,21 @@
       min-width: unset !important;
       width: 100% !important;
     }
+    /* Crop header nama channel & footer views pada widget Telegram */
+    .embed-crop-tg iframe {
+      position: absolute;
+      width: 100%;
+      height: calc(100% + 92px);
+      top: -46px;
+      left: 0;
+    }
+
+    /* Reset crop saat kartu diperbesar ke Mode Theater */
+    .card-theater-expanded .embed-crop-tg iframe {
+      position: static;
+      height: 100%;
+      top: 0;
+    }
 
     /* --- LAZY CLICK-TO-LOAD FACADE (UNTUK KARTU DENGAN CUSTOM THUMBNAIL) --- */
     .lazy-facade {
@@ -1009,6 +1024,7 @@
     function getEmbedWrapperClass(platform, url = '') {
       if (platform === 'X') return 'embed-wrapper embed-crop-x';
       if (platform === 'Instagram') return 'embed-wrapper embed-crop-ig';
+      if (platform === 'Telegram') return 'embed-wrapper embed-crop-tg';
       if (url.toLowerCase().includes('vidlx.')) return 'embed-wrapper embed-crop-pillarbox';
       return 'embed-wrapper';
     }
