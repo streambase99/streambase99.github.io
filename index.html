@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Streambase 99</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0e0d0c;
+      --bg-surface: #171513;
+      --bg-elevated: #211e1b;
+      --border-subtle: #2a2622;
+      --accent-bronze: #9e8267;
+      --accent-bronze-hover: #b3967a;
+      --text-primary: #f5f2ed;
+      --text-muted: #9c948b;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-canvas); }
+    ::-webkit-scrollbar-thumb { background: #332e29; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-bronze); }
+
+    /* --- BENTO GRID ARCHITECTURE (4 BLOK PER PAGE: VERTICAL = 1 BLOK 4:6, LANDSCAPE = 2 BLOK 8:6) --- */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 14px;
+      grid-auto-flow: dense;
+    }
+
+    /* Mobile: proporsi 8:6 (Landscape) & 4:6 (Vertical) */
+    .bento-card.ratio-horizontal {
+      aspect-ratio: 8 / 6;
+      min-height: unset;
+    }
+    .bento-card.ratio-vertical {
+      aspect-ratio: 4 / 6;
+      max-height: 78vh;
+      min-height: unset;
+    }
+
+    @media (min-width: 768px) {
+      .bento-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-rows: 420px;
+      }
+      .bento-card.ratio-horizontal {
+        aspect-ratio: auto;
+        grid-column: span 2;
+        grid-row: span 1;
+      }
+      .bento-card.ratio-vertical {
+        aspect-ratio: auto;
+        max-height: none;
+        grid-column: span 1;
+        grid-row: span 1;
+      }
+    }
+
+    @media (min-width: 1200px) {
+      .bento-grid {
+        grid-auto-rows: 480px;
+      }
+    }
+
+    /* --- MINIMALIST MEDIA CONTAINER --- */
+    .bento-card {
+      position: relative;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 220px;
+      transition: border-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .bento-card.is-playing {
+      border-color: var(--accent-bronze);
+    }
+
+    .embed-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #080706;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .embed-wrapper iframe,
+    .embed-wrapper video {
+      width: 100%;
+      height: 100%;
+      border: none;
+      object-fit: cover;
+    }
+
+    .bento-card.is-playing .embed-wrapper video {
+      object-fit: contain;
+    }
+
+    /* Zoom & crop pilar hitam bawaan player 16:9 (vidlx.cc) saat kartu diset Vertical (4:6) */
+    .bento-card.ratio-vertical .embed-crop-pillarbox iframe {
+      position: absolute;
+      width: 268%;
+      max-width: none;
+      height: 100%;
+      left: -84%;
+      top: 0;
+    }
+
+    /* Social Crops */
+    .embed-crop-x .twitter-tweet {
+      margin-top: -118px !important;
+      margin-bottom: -95px !important;
+      width: 100% !important;
+    }
+    .embed-crop-ig .instagram-media {
+      margin-top: -56px !important;
+      margin-bottom: -105px !important;
+      min-width: unset !important;
+      width: 100% !important;
+    }
+
+    /* --- LAZY CLICK-TO-LOAD FACADE (UNTUK KARTU DENGAN CUSTOM THUMBNAIL) --- */
+    .lazy-facade {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #1c1916 0%, #0b0a09 100%);
+      overflow: hidden;
+    }
+
+    .lazy-facade img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.45s ease, opacity 0.3s ease;
+    }
+
+    .lazy-facade:hover img {
+      transform: scale(1.03);
+    }
+
+    .lazy-facade::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 7, 6, 0.22);
+      transition: background 0.25s ease;
+    }
+
+    .lazy-facade:hover::after {
+      background: rgba(8, 7, 6, 0.08);
+    }
+
+    .lazy-play-btn {
+      position: relative;
+      z-index: 10;
+      width: 48px;
+      height: 48px;
+      border-radius: 99px;
+      background: rgba(14, 13, 12, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      padding-left: 3px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .lazy-facade:hover .lazy-play-btn {
+      transform: scale(1.08);
+      background: var(--accent-bronze);
+      border-color: var(--accent-bronze);
+      color: #110f0d;
+    }
+
+    /* --- HIDDEN METADATA OVERLAY (MUNCUL SAAT DI-PLAY) --- */
+    .meta-overlay-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 14px 16px 28px;
+      background: linear-gradient(to bottom, rgba(10, 9, 8, 0.88) 0%, rgba(10, 9, 8, 0.45) 65%, transparent 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .bento-card.is-playing .meta-overlay-top,
+    .bento-card.force-meta .meta-overlay-top {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Subtle corner indicator sebelum di-play */
+    .idle-dot {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 15;
+      width: 26px;
+      height: 26px;
+      border-radius: 99px;
+      background: rgba(14, 13, 12, 0.55);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.7;
+      transition: opacity 0.2s ease, background 0.2s ease;
+    }
+    .idle-dot:hover {
+      opacity: 1;
+      background: rgba(158, 130, 103, 0.35);
+      color: #fff;
+    }
+    .bento-card.is-playing .idle-dot,
+    .bento-card.force-meta .idle-dot {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* --- VERTICAL SNAP FEED MODE --- */
+    .feed-mode-container {
+      height: calc(100vh - 125px);
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      padding-bottom: 2rem;
+    }
+    .feed-mode-card {
+      flex: 0 0 calc(100vh - 145px) !important;
+      height: calc(100vh - 145px) !important;
+      min-height: calc(100vh - 145px) !important;
+      aspect-ratio: auto !important;
+      max-width: 540px;
+      width: 100%;
+      margin: 0 auto;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+
+    /* --- THEATER / FULLSCREEN EXPAND --- */
+    .card-theater-expanded {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 60 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      background: #000 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-[#9e8267]/30 selection:text-white">
+
+  <!-- Minimalist Top Bar -->
+  <header class="sticky top-0 z-30 bg-[#0e0d0c]/90 backdrop-blur-md border-b border-[#24201c]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-[#211e1b] border border-[#36302a] flex items-center justify-center text-xs text-[#d6c3b0] font-semibold tracking-wider">
+          99
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-[#f5f2ed] leading-none">Streambase</h1>
+          <p class="text-[10px] uppercase tracking-[0.18em] text-[#8a8177] mt-1">Minimal Archive</p>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="flex-1 max-w-sm min-w-[180px] order-3 sm:order-2 w-full sm:w-auto">
+        <div class="relative">
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Cari arsip atau #tag..."
+            class="w-full bg-[#171513] border border-[#2a2622] text-xs sm:text-sm text-[#f5f2ed] placeholder-[#6e675f] rounded-lg pl-8 pr-3 py-1.5 focus:outline-none focus:border-[#9e8267] transition"
+          />
+          <span class="absolute left-2.5 top-2 text-[#6e675f] text-xs">⌕</span>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <button
+          id="revealAllMetaBtn"
+          onclick="toggleForceAllMeta()"
+          class="bg-[#171513] hover:bg-[#211e1b] text-[#9c948b] hover:text-[#f5f2ed] text-xs px-2.5 py-1.5 rounded-lg border border-[#2a2622] transition cursor-pointer"
+          title="Tampilkan/sembunyikan info semua kartu"
+        >
+          Info
+        </button>
+        <button
+          id="adminActionBtn"
+          onclick="handleAdminClick()"
+          class="bg-[#9e8267] hover:bg-[#b3967a] text-[#110f0d] text-xs font-semibold px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>Admin</span>
+        </button>
+        <button
+          id="logoutBtn"
+          onclick="logoutAdmin()"
+          class="hidden bg-[#171513] hover:bg-[#211e1b] text-[#9c948b] text-xs px-2.5 py-1.5 rounded-lg border border-[#2a2622] cursor-pointer"
+        >
+          Keluar
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter & Mode Strip -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 overflow-x-auto py-0.5" id="categoryFilterBar"></div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="viewModeBtn"
+          onclick="toggleViewMode()"
+          class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#2a2622] bg-[#171513] text-[#c7bfb6] hover:bg-[#211e1b] transition flex items-center gap-1 cursor-pointer"
+        >
+          <span id="viewModeText">Feed</span>
+        </button>
+
+        <button
+          id="explicitToggleBtn"
+          onclick="toggleExplicitVisibility()"
+          class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#2a2622] bg-[#171513] text-[#8a8177] hover:text-[#f5f2ed] transition flex items-center gap-1 cursor-pointer"
+        >
+          <span id="explicitToggleText">18+</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Bento Workspace -->
+  <main id="mainContainer" class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-4 flex flex-col justify-between">
+    <div>
+      <!-- Loading -->
+      <div id="loadingState" class="text-center py-24">
+        <div class="inline-block w-6 h-6 border-2 border-[#9e8267] border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p class="text-xs tracking-wider uppercase text-[#8a8177]">Memuat koleksi...</p>
+      </div>
+
+      <!-- Bento Grid / Feed Container -->
+      <div id="videoGrid" class="bento-grid"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden text-center py-24 bg-[#171513]/60 border border-[#2a2622] rounded-2xl">
+        <p class="text-[#9c948b] text-sm mb-2">Tidak ada item yang sesuai.</p>
+        <button onclick="resetFilters()" class="text-[#b3967a] hover:underline text-xs uppercase tracking-wider cursor-pointer">
+          Reset Filter
+        </button>
+      </div>
+    </div>
+
+    <!-- Bento Pagination Bar (Muncul otomatis saat mode Bento memiliki > 1 halaman) -->
+    <div id="bentoPaginationBar" class="hidden mt-5 pt-2 flex items-center justify-between gap-3">
+      <button
+        id="prevPageBtn"
+        onclick="changeBentoPage(-1)"
+        class="px-5 py-2.5 rounded-xl bg-[#171513] hover:bg-[#211e1b] disabled:opacity-35 disabled:pointer-events-none border border-[#2a2622] text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d6c3b0] transition cursor-pointer"
+      >
+        Previous
+      </button>
+
+      <div id="pageIndicatorText" class="text-[11px] uppercase tracking-[0.18em] text-[#8a8177] font-medium">
+        Page 1 / 1
+      </div>
+
+      <button
+        id="nextPageBtn"
+        onclick="changeBentoPage(1)"
+        class="px-5 py-2.5 rounded-xl bg-[#9e8267] hover:bg-[#b3967a] disabled:opacity-35 disabled:pointer-events-none text-[11px] font-semibold uppercase tracking-[0.16em] text-[#110f0d] transition cursor-pointer"
+      >
+        Next
+      </button>
+    </div>
+  </main>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#171513] border border-[#2a2622] rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-[#2a2622] flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-[#f5f2ed] tracking-wide">Akses Admin</h2>
+        <button onclick="toggleLoginModal(false)" class="text-[#8a8177] hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form onsubmit="submitLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Email</label>
+          <input type="email" id="loginEmail" required class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Password</label>
+          <input type="password" id="loginPassword" required class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-400 hidden"></p>
+        <button type="submit" id="loginSubmitBtn" class="w-full bg-[#9e8267] hover:bg-[#b3967a] text-[#110f0d] py-2 rounded-lg text-xs font-semibold uppercase tracking-wider cursor-pointer">
+          Masuk
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin / Manage Modal -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#171513] border border-[#2a2622] rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
+      <div class="px-6 py-4 border-b border-[#2a2622] flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-[#f5f2ed]" id="modalTitle">Tambah Arsip Video</h2>
+        <button onclick="toggleAdminModal(false)" class="text-[#8a8177] hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-[#2a2622] px-6 pt-2 gap-5 text-xs uppercase tracking-wider">
+        <button onclick="switchAdminTab('video')" id="tabBtnVideo" class="pb-2.5 border-b-2 border-[#9e8267] text-[#e0cbb6] font-semibold cursor-pointer">
+          Video
+        </button>
+        <button onclick="switchAdminTab('category')" id="tabBtnCategory" class="pb-2.5 border-b-2 border-transparent text-[#8a8177] hover:text-[#f5f2ed] cursor-pointer">
+          Kategori
+        </button>
+        <button onclick="switchAdminTab('backup')" id="tabBtnBackup" class="pb-2.5 border-b-2 border-transparent text-[#8a8177] hover:text-[#f5f2ed] cursor-pointer">
+          Backup
+        </button>
+      </div>
+
+      <!-- TAB 1: Form Video -->
+      <div id="adminTabVideo" class="p-6 space-y-4">
+        <input type="hidden" id="editVideoId" value="" />
+
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">URL Video / Embed</label>
+          <input
+            type="text"
+            id="videoUrlInput"
+            placeholder="Paste URL (/e/..., MP4, twimg, Telegram t.me/..., Drive, Sosmed)..."
+            class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+            required
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">
+              Judul <span class="normal-case text-[#6e675f]">(Opsional)</span>
+            </label>
+            <input
+              type="text"
+              id="videoTitleInput"
+              placeholder="Kosongkan untuk auto-judul..."
+              class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">
+              Thumbnail <span class="normal-case text-[#6e675f]">(Opsional — URL / File)</span>
+            </label>
+            <div class="flex gap-1.5">
+              <input
+                type="text"
+                id="videoThumbInput"
+                placeholder="Kosongkan untuk auto-load..."
+                class="flex-1 min-w-0 bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+              />
+              <label
+                for="videoThumbFileInput"
+                class="shrink-0 bg-[#211e1b] hover:bg-[#2e2925] text-[#d6c3b0] border border-[#332e29] px-3 py-2 rounded-lg text-xs font-medium cursor-pointer flex items-center"
+                title="Pilih gambar dari perangkat (otomatis dikompres ke Firebase)"
+              >
+                Pilih File
+              </label>
+              <input
+                type="file"
+                id="videoThumbFileInput"
+                accept="image/*"
+                class="hidden"
+                onchange="handleThumbFileSelect(event)"
+              />
+            </div>
+            <p id="thumbStatusText" class="text-[10px] text-[#8a8177] mt-1 hidden"></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Kategori</label>
+            <div class="flex gap-2">
+              <select
+                id="videoCategorySelect"
+                class="flex-1 bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+              ></select>
+              <button
+                type="button"
+                onclick="quickAddCategory()"
+                class="bg-[#211e1b] hover:bg-[#2e2925] text-[#d6c3b0] border border-[#332e29] px-3 py-2 rounded-lg text-xs cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Rasio Grid</label>
+            <select
+              id="videoRatioSelect"
+              class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+            >
+              <option value="horizontal">Landscape (8:6 • 2 Blok)</option>
+              <option value="vertical">Vertical (4:6 • 1 Blok)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Tags (Pencarian)</label>
+            <input
+              type="text"
+              id="videoTagsInput"
+              placeholder="tag1, tag2"
+              class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+            />
+          </div>
+        </div>
+
+        <div class="bg-[#0e0d0c] border border-[#2a2622] rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <label for="videoExplicitInput" class="text-xs font-medium text-[#f5f2ed] cursor-pointer flex items-center gap-2">
+              <span>Konten 18+ / Explicit</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">18+</span>
+            </label>
+            <p class="text-[11px] text-[#6e675f] mt-0.5">Tersembunyi sampai tombol 18+ diaktifkan.</p>
+          </div>
+          <input
+            type="checkbox"
+            id="videoExplicitInput"
+            class="w-4 h-4 accent-[#9e8267] rounded cursor-pointer shrink-0"
+          />
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2 border-t border-[#2a2622]">
+          <button type="button" onclick="resetVideoForm()" class="px-4 py-2 rounded-lg text-xs text-[#9c948b] hover:text-white cursor-pointer">
+            Reset
+          </button>
+          <button type="button" id="saveVideoBtn" onclick="saveVideo()" class="bg-[#9e8267] hover:bg-[#b3967a] text-[#110f0d] px-5 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider cursor-pointer">
+            Simpan
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: Kelola Kategori -->
+      <div id="adminTabCategory" class="p-6 hidden space-y-4">
+        <div class="flex gap-2">
+          <input
+            type="text"
+            id="newCategoryInput"
+            placeholder="Nama kategori baru..."
+            class="flex-1 bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+          />
+          <button onclick="addCategoryFromTab()" class="bg-[#9e8267] hover:bg-[#b3967a] text-[#110f0d] px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider cursor-pointer">
+            Tambah
+          </button>
+        </div>
+        <div class="border border-[#2a2622] rounded-xl divide-y divide-[#2a2622] max-h-64 overflow-y-auto" id="categoryManageList"></div>
+      </div>
+
+      <!-- TAB 3: Backup -->
+      <div id="adminTabBackup" class="p-6 hidden space-y-4">
+        <p class="text-xs text-[#9c948b]">Unduh salinan arsip database dalam format JSON.</p>
+        <button onclick="exportData()" class="bg-[#211e1b] hover:bg-[#2e2925] text-[#e0cbb6] border border-[#3a332c] px-4 py-2 rounded-lg text-xs font-medium cursor-pointer">
+          Download Backup (.JSON)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embed SDKs -->
+  <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+  <script async src="https://www.instagram.com/embed.js"></script>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, query, orderBy, getDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBHOjEX4n4WHuQubRLj4JFNGoJmPzrtpsk",
+      authDomain: "streambase-86657.firebaseapp.com",
+      projectId: "streambase-86657",
+      storageBucket: "streambase-86657.firebasestorage.app",
+      messagingSenderId: "345944144619",
+      appId: "1:345944144619:web:d39cdcfaaf6ce7753a5cae",
+      measurementId: "G-9Q8RKPPSJF"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const BENTO_SLOTS_PER_PAGE = 4; // Maksimal 4 blok per halaman (Landscape = 2 blok, Vertical = 1 blok)
+
+    let currentUser = null;
+    let categories = ['Umum'];
+    let videos = [];
+    let selectedCategory = 'ALL';
+    let searchQuery = '';
+    let showExplicit = false;
+    let isFeedMode = false;
+    let forceAllMeta = false;
+    let activePlayingId = null;
+    let currentPage = 1;
+
+    // --- DETEKSI KLIK / FOCUS PADA IFRAME UNTUK MEMUNCULKAN METADATA SAAT PLAY ---
+    window.addEventListener('blur', () => {
+      setTimeout(() => {
+        const activeEl = document.activeElement;
+        if (activeEl && activeEl.tagName === 'IFRAME') {
+          const card = activeEl.closest('.bento-card');
+          if (card && card.dataset.vid) {
+            setCardPlayingState(card.dataset.vid, true);
+          }
+        }
+      }, 50);
+    });
+
+    window.setCardPlayingState = (id, playing) => {
+      if (playing) {
+        if (activePlayingId && activePlayingId !== id) {
+          const prevCard = document.getElementById(`card-${activePlayingId}`);
+          if (prevCard) prevCard.classList.remove('is-playing');
+        }
+        activePlayingId = id;
+        const card = document.getElementById(`card-${id}`);
+        if (card) card.classList.add('is-playing');
+      } else {
+        const card = document.getElementById(`card-${id}`);
+        if (card) card.classList.remove('is-playing');
+        if (activePlayingId === id) activePlayingId = null;
+      }
+    };
+
+    window.toggleCardInfo = (id, e) => {
+      if (e) e.stopPropagation();
+      const card = document.getElementById(`card-${id}`);
+      if (!card) return;
+      const nowPlaying = card.classList.toggle('is-playing');
+      if (nowPlaying) activePlayingId = id;
+      else if (activePlayingId === id) activePlayingId = null;
+    };
+
+    window.toggleForceAllMeta = () => {
+      forceAllMeta = !forceAllMeta;
+      const btn = document.getElementById('revealAllMetaBtn');
+      btn.className = forceAllMeta
+        ? 'bg-[#9e8267]/20 text-[#e0cbb6] text-xs px-2.5 py-1.5 rounded-lg border border-[#9e8267]/50 transition cursor-pointer'
+        : 'bg-[#171513] hover:bg-[#211e1b] text-[#9c948b] hover:text-[#f5f2ed] text-xs px-2.5 py-1.5 rounded-lg border border-[#2a2622] transition cursor-pointer';
+      renderVideos();
+    };
+
+    // --- PAGINATION HELPER (LANDSCAPE = 2 BLOK, VERTICAL = 1 BLOK) ---
+    function paginateByBentoSlots(items, maxSlots) {
+      const pages = [];
+      let bucket = [];
+      let usedSlots = 0;
+
+      items.forEach(item => {
+        const weight = item.aspectRatio === 'vertical' ? 1 : 2;
+        if (usedSlots + weight > maxSlots && bucket.length > 0) {
+          pages.push(bucket);
+          bucket = [];
+          usedSlots = 0;
+        }
+        bucket.push(item);
+        usedSlots += weight;
+      });
+
+      if (bucket.length > 0) pages.push(bucket);
+      return pages;
+    }
+
+    window.changeBentoPage = (delta) => {
+      currentPage += delta;
+      activePlayingId = null;
+      renderVideos();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // --- KOMPRESI FILE GAMBAR LOKAL KE DATA URL UNTUK FIRESTORE ---
+    window.handleThumbFileSelect = (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('thumbStatusText');
+      statusEl.textContent = 'Mengompres gambar...';
+      statusEl.classList.remove('hidden');
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 540;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('videoThumbInput').value = compressedDataUrl;
+          const approxKB = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+          statusEl.textContent = `Siap disimpan ke Firestore (${approxKB} KB • ${w}×${h}px)`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // --- PLAYER ACTIVATION ---
+    window.activatePlayer = (videoId, autoStart = true) => {
+      const v = videos.find(item => item.id === videoId);
+      const container = document.getElementById(`player-slot-${videoId}`);
+      if (!v || !container || container.dataset.loaded === '1') return;
+      container.dataset.loaded = '1';
+      const platform = detectPlatform(v.url);
+      container.innerHTML = buildEmbedHTML(v.url, platform, v.id, autoStart);
+      if (autoStart) setCardPlayingState(videoId, true);
+      setTimeout(triggerEmbedScripts, 100);
+    };
+
+    // --- SANITIZER & URL EXTRACTOR ---
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function extractCleanUrl(rawInput) {
+      const text = rawInput.trim();
+      const srcMatch = text.match(/src=["']([^"']+)["']/i);
+      if (srcMatch && srcMatch[1]) return srcMatch[1].trim();
+
+      const citeMatch = text.match(/cite=["']([^"']+)["']/i);
+      if (citeMatch && citeMatch[1]) return citeMatch[1].trim();
+
+      const permalinkMatch = text.match(/data-instgrm-permalink=["']([^"']+)["']/i);
+      if (permalinkMatch && permalinkMatch[1]) return permalinkMatch[1].trim();
+
+      const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
+      if (urlMatch && urlMatch[0]) return urlMatch[0].trim();
+
+      return text;
+    }
+
+    // --- AUTO-METADATA (TITLE & THUMBNAIL) ---
+    async function fetchAutoMetadata(cleanUrl, platform) {
+      let autoTitle = '';
+      let autoThumb = '';
+
+      if (platform === 'YouTube') {
+        const ytMatch = cleanUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([^&?/]+)/);
+        if (ytMatch && ytMatch[1]) {
+          autoThumb = `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+        }
+      }
+
+      try {
+        const res = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(cleanUrl)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.title) {
+            let t = data.title.trim();
+            autoTitle = t.length > 85 ? t.slice(0, 82) + '...' : t;
+          }
+          if (data && data.thumbnail_url && !autoThumb) {
+            autoThumb = data.thumbnail_url;
+          }
+        }
+      } catch (e) {}
+
+      if (!autoTitle) {
+        if (platform === 'Direct Video') {
+          try {
+            const pathname = new URL(cleanUrl).pathname;
+            const filename = decodeURIComponent(pathname.split('/').pop() || '').replace(/\.[^/.]+$/, '');
+            if (filename && filename.length > 2) autoTitle = filename.replace(/[-_]+/g, ' ');
+          } catch (e) {}
+        }
+        if (!autoTitle) {
+          const dateLabel = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+          autoTitle = `${platform} • ${dateLabel}`;
+        }
+      }
+
+      return { autoTitle, autoThumb };
+    }
+
+    // --- AUTH LISTENER ---
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const adminBtn = document.getElementById('adminActionBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      if (user) {
+        adminBtn.innerHTML = '<span>+ Tambah</span>';
+        logoutBtn.classList.remove('hidden');
+        const catRef = doc(db, 'settings', 'categories');
+        const catSnap = await getDoc(catRef);
+        if (!catSnap.exists()) {
+          await setDoc(catRef, { list: ['Umum', 'Referensi', 'Hiburan'] });
+        }
+      } else {
+        adminBtn.innerHTML = '<span>Admin</span>';
+        logoutBtn.classList.add('hidden');
+      }
+      renderVideos();
+    });
+
+    // --- REALTIME LISTENERS ---
+    onSnapshot(doc(db, 'settings', 'categories'), (docSnap) => {
+      if (docSnap.exists() && Array.isArray(docSnap.data().list)) {
+        categories = docSnap.data().list;
+      }
+      refreshAll();
+    });
+
+    const videosQuery = query(collection(db, 'videos'), orderBy('createdAt', 'desc'));
+    onSnapshot(videosQuery, (snapshot) => {
+      document.getElementById('loadingState').classList.add('hidden');
+      videos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      refreshAll();
+    }, (error) => {
+      document.getElementById('loadingState').innerHTML = `
+        <p class="text-rose-400 text-xs">Gagal terhubung ke database.</p>
+      `;
+    });
+
+    // --- AUTH ACTIONS ---
+    window.handleAdminClick = () => {
+      if (currentUser) toggleAdminModal(true);
+      else toggleLoginModal(true);
+    };
+
+    window.toggleLoginModal = (show) => {
+      const m = document.getElementById('loginModal');
+      document.getElementById('loginError').classList.add('hidden');
+      if (show) m.classList.remove('hidden');
+      else m.classList.add('hidden');
+    };
+
+    window.submitLogin = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const pass = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+      const btn = document.getElementById('loginSubmitBtn');
+
+      btn.disabled = true;
+      btn.textContent = '...';
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        toggleLoginModal(false);
+        toggleAdminModal(true);
+      } catch (err) {
+        errEl.textContent = 'Email atau password salah.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk';
+      }
+    };
+
+    window.logoutAdmin = async () => {
+      await signOut(auth);
+      toggleAdminModal(false);
+    };
+
+    // --- VIEW MODE & THEATER ---
+    window.toggleViewMode = () => {
+      isFeedMode = !isFeedMode;
+      const btn = document.getElementById('viewModeBtn');
+      const text = document.getElementById('viewModeText');
+      const grid = document.getElementById('videoGrid');
+
+      if (isFeedMode) {
+        btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#9e8267]/50 bg-[#9e8267]/20 text-[#e0cbb6] transition flex items-center gap-1 cursor-pointer';
+        text.textContent = 'Bento';
+        grid.className = 'feed-mode-container';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#2a2622] bg-[#171513] text-[#c7bfb6] hover:bg-[#211e1b] transition flex items-center gap-1 cursor-pointer';
+        text.textContent = 'Feed';
+        grid.className = 'bento-grid';
+      }
+      renderVideos();
+    };
+
+    window.toggleCardTheater = (cardId, e) => {
+      if (e) e.stopPropagation();
+      const card = document.getElementById(`card-${cardId}`);
+      if (!card) return;
+      activatePlayer(cardId, true);
+      const isExpanded = card.classList.toggle('card-theater-expanded');
+      document.body.style.overflow = isExpanded ? 'hidden' : '';
+
+      if (isExpanded && card.requestFullscreen) {
+        card.requestFullscreen().catch(() => {});
+      } else if (!isExpanded && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+
+    // --- EXPLICIT TOGGLE ---
+    window.toggleExplicitVisibility = () => {
+      showExplicit = !showExplicit;
+      currentPage = 1;
+      updateExplicitButtonUI();
+      refreshAll();
+    };
+
+    function updateExplicitButtonUI() {
+      const btn = document.getElementById('explicitToggleBtn');
+      const text = document.getElementById('explicitToggleText');
+      const explicitCount = videos.filter(v => v.isExplicit).length;
+
+      if (showExplicit) {
+        btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium border border-rose-500/40 bg-rose-500/15 text-rose-300 transition flex items-center gap-1 cursor-pointer';
+        text.textContent = `18+ (${explicitCount})`;
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#2a2622] bg-[#171513] text-[#8a8177] hover:text-[#f5f2ed] transition flex items-center gap-1 cursor-pointer';
+        text.textContent = `18+ (${explicitCount})`;
+      }
+    }
+
+    // --- PLATFORM DETECTOR & EMBED BUILDER ---
+    function detectPlatform(url) {
+      const u = url.toLowerCase();
+      if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(u)) return 'Direct Video';
+      if (u.includes('t.me/') || u.includes('telegram.me/')) return 'Telegram';
+      if (u.includes('vydara.')) return 'Vydara';
+      if (u.includes('streamtape.')) return 'Streamtape';
+      if (u.includes('dood.') || u.includes('d000d.') || u.includes('ds2play.') || u.includes('mixdrop.')) return 'Video Host';
+      if (u.includes('drive.google.com')) return 'Google Drive';
+      if (u.includes('tiktok.com')) return 'TikTok';
+      if (u.includes('twitter.com') || u.includes('x.com')) return 'X';
+      if (u.includes('instagram.com')) return 'Instagram';
+      if (u.includes('reddit.com') || u.includes('redd.it')) return 'Reddit';
+      if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTube';
+      return 'Embed';
+    }
+
+    function getEmbedWrapperClass(platform, url = '') {
+      if (platform === 'X') return 'embed-wrapper embed-crop-x';
+      if (platform === 'Instagram') return 'embed-wrapper embed-crop-ig';
+      if (url.toLowerCase().includes('vidlx.')) return 'embed-wrapper embed-crop-pillarbox';
+      return 'embed-wrapper';
+    }
+
+    function getResolvedThumbnail(v, platform) {
+      if (v.thumbnail) return v.thumbnail;
+      const url = extractCleanUrl(v.url);
+      if (platform === 'YouTube') {
+        const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([^&?/]+)/);
+        if (ytMatch && ytMatch[1]) return `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+      }
+      return '';
+    }
+
+    function buildFacadeHTML(v, platform) {
+      const thumbUrl = getResolvedThumbnail(v, platform);
+      const imgTag = thumbUrl
+        ? `<img src="${escapeHTML(thumbUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`
+        : '';
+      return `
+        <div class="lazy-facade" onclick="activatePlayer('${v.id}', true)">
+          ${imgTag}
+          <div class="lazy-play-btn" title="Putar">▶</div>
+        </div>
+      `;
+    }
+
+    function buildEmbedHTML(rawUrl, platform, videoId, autoStart = false) {
+      const url = extractCleanUrl(rawUrl);
+      const cleanUrl = url.split('?')[0];
+      const safeUrl = escapeHTML(url);
+      const autoplayAttr = autoStart ? 'autoplay' : '';
+
+      const fullAllowAttrs = `allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true" allow="autoplay; fullscreen; picture-in-picture; encrypted-media"`;
+
+      if (platform === 'Direct Video') {
+        if (url.includes('twimg.com')) {
+          const srcDoc = escapeHTML(`<!DOCTYPE html><html><head><meta name="referrer" content="no-referrer"><style>body{margin:0;background:#080706;display:flex;align-items:center;justify-content:center;height:100vh}video{width:100%;height:100%;object-fit:contain}</style></head><body><video src="${url}" controls ${autoplayAttr} playsinline preload="metadata"></video></body></html>`);
+          return `<iframe srcdoc="${srcDoc}" sandbox="allow-scripts allow-same-origin" allowfullscreen="true"></iframe>`;
+        }
+        return `<video src="${safeUrl}" controls ${autoplayAttr} playsinline preload="metadata" referrerpolicy="no-referrer" onplay="setCardPlayingState('${videoId}', true)" onpause="setCardPlayingState('${videoId}', false)"></video>`;
+      }
+
+      if (platform === 'Telegram') {
+        const tgClean = cleanUrl.replace('telegram.me/', 't.me/');
+        if (tgClean.includes('/c/')) {
+          return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-[#d6c3b0] underline">Buka di Telegram ↗</a>`;
+        }
+        const tgEmbedSrc = escapeHTML(`${tgClean}?embed=1&userpic=false&dark=1`);
+        return `<iframe src="${tgEmbedSrc}" ${fullAllowAttrs}></iframe>`;
+      }
+
+      if (platform === 'Vydara') {
+        let embedUrl = url;
+        if (!/\/(e|embed)\//i.test(embedUrl)) {
+          embedUrl = embedUrl.replace(/vydara\.to\/(v|watch)?\/?/i, 'vydara.to/e/');
+        }
+        return `<iframe src="${escapeHTML(embedUrl)}" ${fullAllowAttrs} scrolling="no"></iframe>`;
+      }
+
+      if (platform === 'Streamtape') {
+        const embedUrl = escapeHTML(url.replace(/\/v\//i, '/e/'));
+        return `<iframe src="${embedUrl}" ${fullAllowAttrs} allowtransparency="true" scrolling="no"></iframe>`;
+      }
+
+      if (platform === 'Video Host') {
+        const embedUrl = escapeHTML(url.replace(/\/(d|f)\//i, '/e/'));
+        return `<iframe src="${embedUrl}" ${fullAllowAttrs} scrolling="no"></iframe>`;
+      }
+
+      if (platform === 'Google Drive') {
+        const driveMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (driveMatch && driveMatch[1]) {
+          return `<iframe src="https://drive.google.com/file/d/${escapeHTML(driveMatch[1])}/preview" ${fullAllowAttrs}></iframe>`;
+        }
+      }
+
+      if (platform === 'YouTube') {
+        const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([^&?/]+)/);
+        if (ytMatch && ytMatch[1]) {
+          const ap = autoStart ? '&autoplay=1' : '';
+          return `<iframe src="https://www.youtube.com/embed/${escapeHTML(ytMatch[1])}?rel=0&modestbranding=1&playsinline=1${ap}" ${fullAllowAttrs}></iframe>`;
+        }
+      }
+
+      if (platform === 'TikTok') {
+        const ttMatch = rawUrl.match(/(?:\/video\/|data-video-id=["'])(\d+)/);
+        const ttId = ttMatch ? ttMatch[1] : '';
+        if (ttId) {
+          return `<iframe src="https://www.tiktok.com/embed/v2/${escapeHTML(ttId)}" ${fullAllowAttrs}></iframe>`;
+        }
+        return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-[#d6c3b0] underline">Buka TikTok ↗</a>`;
+      }
+
+      if (platform === 'X') {
+        const tweetUrl = escapeHTML(cleanUrl.replace('x.com', 'twitter.com'));
+        return `<blockquote class="twitter-tweet" data-theme="dark" data-dnt="true" data-conversation="none"><a href="${tweetUrl}"></a></blockquote>`;
+      }
+
+      if (platform === 'Instagram') {
+        const igUrl = escapeHTML(cleanUrl.endsWith('/') ? cleanUrl : cleanUrl + '/');
+        return `<blockquote class="instagram-media" data-instgrm-permalink="${igUrl}" data-instgrm-version="14" style="background:#080706; border:0; margin:0; width:100%;"><a href="${igUrl}" target="_blank"></a></blockquote>`;
+      }
+
+      if (platform === 'Reddit' && cleanUrl.includes('/comments/')) {
+        const embedSrc = escapeHTML(cleanUrl.replace('www.reddit.com', 'www.redditmedia.com') + '?ref_source=embed&ref=share&embed=true&theme=dark');
+        return `<iframe src="${embedSrc}" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>`;
+      }
+
+      if (rawUrl.toLowerCase().includes('<iframe') || url.includes('/embed') || url.includes('/e/')) {
+        return `<iframe src="${safeUrl}" ${fullAllowAttrs}></iframe>`;
+      }
+
+      return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-[#d6c3b0] underline">Putar Video ↗</a>`;
+    }
+
+    function triggerEmbedScripts() {
+      if (window.twttr && window.twttr.widgets) window.twttr.widgets.load();
+      if (window.instgrm && window.instgrm.Embeds) window.instgrm.Embeds.process();
+    }
+
+    // --- RENDER UI ---
+    function getVisibleBaseVideos() {
+      return showExplicit ? videos : videos.filter(v => !v.isExplicit);
+    }
+
+    function renderCategoryFilters() {
+      const bar = document.getElementById('categoryFilterBar');
+
+      let html = `
+        <button onclick="setCategoryFilter('ALL')" class="px-3 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+          selectedCategory === 'ALL'
+            ? 'bg-[#9e8267] text-[#110f0d] font-semibold'
+            : 'bg-[#171513] text-[#9c948b] hover:text-[#f5f2ed] border border-[#2a2622]'
+        }">
+          Semua
+        </button>`;
+
+      categories.forEach(cat => {
+        const active = selectedCategory === cat;
+        html += `
+          <button onclick="setCategoryFilter('${cat.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-[#9e8267] text-[#110f0d] font-semibold'
+              : 'bg-[#171513] text-[#9c948b] hover:text-[#f5f2ed] border border-[#2a2622]'
+          }">
+            ${escapeHTML(cat)}
+          </button>`;
+      });
+
+      bar.innerHTML = html;
+    }
+
+    let viewportObserver = null;
+
+    function renderVideos() {
+      const grid = document.getElementById('videoGrid');
+      const emptyState = document.getElementById('emptyState');
+      const paginationBar = document.getElementById('bentoPaginationBar');
+      const visibleBase = getVisibleBaseVideos();
+
+      const filtered = visibleBase.filter(v => {
+        const matchCat = selectedCategory === 'ALL' || v.category === selectedCategory;
+        const q = searchQuery.toLowerCase().replace(/^#/, '');
+        const matchSearch =
+          !q ||
+          (v.title || '').toLowerCase().includes(q) ||
+          (v.category || '').toLowerCase().includes(q) ||
+          (v.tags || []).some(t => t.toLowerCase().includes(q));
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        paginationBar.classList.add('hidden');
+        if (!document.getElementById('loadingState').classList.contains('hidden')) return;
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      let itemsToRender = filtered;
+      if (!isFeedMode) {
+        const pages = paginateByBentoSlots(filtered, BENTO_SLOTS_PER_PAGE);
+        const totalPages = Math.max(1, pages.length);
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        itemsToRender = pages[currentPage - 1] || [];
+
+        if (totalPages > 1) {
+          paginationBar.classList.remove('hidden');
+          document.getElementById('pageIndicatorText').textContent = `Page ${currentPage} / ${totalPages}`;
+          document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+          document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+        } else {
+          paginationBar.classList.add('hidden');
+        }
+      } else {
+        paginationBar.classList.add('hidden');
+      }
+
+      grid.innerHTML = itemsToRender.map(v => {
+        const cleanHref = escapeHTML(extractCleanUrl(v.url));
+        const platform = detectPlatform(v.url);
+        const wrapperClass = getEmbedWrapperClass(platform, v.url);
+        const ratioClass = v.aspectRatio === 'vertical' ? 'ratio-vertical' : 'ratio-horizontal';
+        const dateStr = v.createdAt
+          ? new Date(v.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+          : '';
+
+        const explicitBadge = v.isExplicit
+          ? `<span class="text-[9px] font-bold text-rose-300 bg-rose-500/25 border border-rose-500/30 px-1.5 py-0.5 rounded">18+</span>`
+          : '';
+
+        const adminControls = currentUser ? `
+          <button onclick="openEditVideo('${v.id}', event)" title="Edit" class="p-1.5 text-[#c7bfb6] hover:text-white rounded bg-black/50 hover:bg-black/80 text-xs cursor-pointer">✎</button>
+          <button onclick="deleteVideo('${v.id}', event)" title="Hapus" class="p-1.5 text-[#c7bfb6] hover:text-rose-400 rounded bg-black/50 hover:bg-black/80 text-xs cursor-pointer">🗑</button>
+        ` : '';
+
+        return `
+          <article
+            id="card-${v.id}"
+            data-vid="${v.id}"
+            class="bento-card ${ratioClass} ${isFeedMode ? 'feed-mode-card' : ''} ${forceAllMeta ? 'force-meta' : ''}"
+          >
+            <!-- Subtle Dot Trigger sebelum Play -->
+            <button onclick="toggleCardInfo('${v.id}', event)" class="idle-dot" title="Tampilkan info">•••</button>
+
+            <!-- Top Hidden Overlay (Muncul saat Play) -->
+            <div class="meta-overlay-top">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <span class="text-[10px] uppercase tracking-wider font-medium text-[#e0cbb6] bg-[#9e8267]/25 backdrop-blur px-2 py-0.5 rounded">
+                    ${escapeHTML(v.category)}
+                  </span>
+                  ${explicitBadge}
+                  ${dateStr ? `<span class="text-[10px] text-[#9c948b]">${dateStr}</span>` : ''}
+                </div>
+                <h3 class="text-sm sm:text-base font-semibold text-[#f5f2ed] leading-snug line-clamp-2 drop-shadow">
+                  ${escapeHTML(v.title)}
+                </h3>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="toggleCardInfo('${v.id}', event)" title="Sembunyikan Info" class="p-1.5 text-[#c7bfb6] hover:text-white rounded bg-black/50 hover:bg-black/80 text-xs cursor-pointer">✕</button>
+                <button onclick="toggleCardTheater('${v.id}', event)" title="Perbesar Layar" class="p-1.5 text-[#c7bfb6] hover:text-white rounded bg-black/50 hover:bg-black/80 text-xs cursor-pointer">⛶</button>
+                <a href="${cleanHref}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Buka Sumber" class="p-1.5 text-[#c7bfb6] hover:text-white rounded bg-black/50 hover:bg-black/80 text-xs">↗</a>
+                ${adminControls}
+              </div>
+            </div>
+
+            <!-- Player Slot -->
+            <div id="player-slot-${v.id}" class="${wrapperClass}">
+              ${buildFacadeHTML(v, platform)}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Auto-load bertahap ketika kartu masuk ke layar (viewport)
+      if (viewportObserver) viewportObserver.disconnect();
+      viewportObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const vidId = entry.target.dataset.vid;
+            const vData = videos.find(item => item.id === vidId);
+            if (vData) {
+              const platform = detectPlatform(vData.url);
+              const hasStaticThumb = Boolean(getResolvedThumbnail(vData, platform));
+              if (!hasStaticThumb) {
+                activatePlayer(vidId, false);
+              }
+            }
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '150px' });
+
+      document.querySelectorAll('.bento-card').forEach(card => viewportObserver.observe(card));
+    }
+
+    function refreshAll() {
+      updateExplicitButtonUI();
+      renderCategoryFilters();
+      renderVideos();
+      renderCategorySelectAndList();
+    }
+
+    // --- FILTER EXPORTS ---
+    window.setCategoryFilter = (cat) => { selectedCategory = cat; currentPage = 1; refreshAll(); };
+    window.resetFilters = () => {
+      selectedCategory = 'ALL';
+      searchQuery = '';
+      currentPage = 1;
+      document.getElementById('searchInput').value = '';
+      refreshAll();
+    };
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      searchQuery = e.target.value;
+      currentPage = 1;
+      renderVideos();
+    });
+
+    // --- ADMIN MODAL & CRUD ---
+    window.toggleAdminModal = (forceState) => {
+      if (!currentUser && forceState !== false) {
+        toggleLoginModal(true);
+        return;
+      }
+      const modal = document.getElementById('adminModal');
+      const isHidden = modal.classList.contains('hidden');
+      const shouldShow = forceState !== undefined ? forceState : isHidden;
+
+      if (shouldShow) {
+        renderCategorySelectAndList();
+        modal.classList.remove('hidden');
+      } else {
+        resetVideoForm();
+        modal.classList.add('hidden');
+      }
+    };
+
+    window.switchAdminTab = (tab) => {
+      ['video', 'category', 'backup'].forEach(t => {
+        document.getElementById(`adminTab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.add('hidden');
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        btn.classList.remove('border-[#9e8267]', 'text-[#e0cbb6]', 'font-semibold');
+        btn.classList.add('border-transparent', 'text-[#8a8177]');
+      });
+      document.getElementById(`adminTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tabBtn${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+      activeBtn.classList.add('border-[#9e8267]', 'text-[#e0cbb6]', 'font-semibold');
+      activeBtn.classList.remove('border-transparent', 'text-[#8a8177]');
+    };
+
+    window.saveVideo = async () => {
+      if (!currentUser) return alert('Silakan login kembali.');
+      const id = document.getElementById('editVideoId').value;
+      const rawUrl = document.getElementById('videoUrlInput').value.trim();
+      let title = document.getElementById('videoTitleInput').value.trim();
+      let thumbnail = document.getElementById('videoThumbInput').value.trim();
+      const category = document.getElementById('videoCategorySelect').value;
+      const aspectRatio = document.getElementById('videoRatioSelect').value === 'vertical' ? 'vertical' : 'horizontal';
+      const rawTags = document.getElementById('videoTagsInput').value;
+      const isExplicit = document.getElementById('videoExplicitInput').checked;
+
+      if (!rawUrl) return alert('URL Video wajib diisi.');
+
+      const url = extractCleanUrl(rawUrl);
+      const platform = detectPlatform(url);
+
+      const btn = document.getElementById('saveVideoBtn');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+
+      try {
+        if (!title || !thumbnail) {
+          const meta = await fetchAutoMetadata(url, platform);
+          if (!title) title = meta.autoTitle;
+          if (!thumbnail && meta.autoThumb) thumbnail = meta.autoThumb;
+        }
+
+        const tags = rawTags
+          .split(',')
+          .map(t => t.trim().toLowerCase().replace(/^#/, ''))
+          .filter(t => t.length > 0);
+
+        if (id) {
+          await updateDoc(doc(db, 'videos', id), { url, title, thumbnail, category, aspectRatio, tags, isExplicit });
+        } else {
+          await addDoc(collection(db, 'videos'), {
+            url,
+            title,
+            thumbnail,
+            category,
+            aspectRatio,
+            tags,
+            isExplicit,
+            createdAt: Date.now()
+          });
+        }
+        resetVideoForm();
+        toggleAdminModal(false);
+      } catch (err) {
+        alert('Gagal menyimpan: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan';
+      }
+    };
+
+    window.openEditVideo = (id, e) => {
+      if (e) e.stopPropagation();
+      const v = videos.find(item => item.id === id);
+      if (!v) return;
+      switchAdminTab('video');
+      renderCategorySelectAndList();
+      document.getElementById('modalTitle').textContent = 'Edit Arsip';
+      document.getElementById('editVideoId').value = v.id;
+      document.getElementById('videoUrlInput').value = extractCleanUrl(v.url);
+      document.getElementById('videoTitleInput').value = v.title;
+      document.getElementById('videoThumbInput').value = v.thumbnail || '';
+      document.getElementById('videoCategorySelect').value = v.category;
+      document.getElementById('videoRatioSelect').value = v.aspectRatio === 'vertical' ? 'vertical' : 'horizontal';
+      document.getElementById('videoTagsInput').value = (v.tags || []).join(', ');
+      document.getElementById('videoExplicitInput').checked = Boolean(v.isExplicit);
+      document.getElementById('thumbStatusText').classList.add('hidden');
+      toggleAdminModal(true);
+    };
+
+    window.deleteVideo = async (id, e) => {
+      if (e) e.stopPropagation();
+      if (!confirm('Hapus item ini?')) return;
+      try {
+        await deleteDoc(doc(db, 'videos', id));
+      } catch (err) {
+        alert('Gagal menghapus: ' + err.message);
+      }
+    };
+
+    window.resetVideoForm = () => {
+      document.getElementById('modalTitle').textContent = 'Tambah Arsip Video';
+      document.getElementById('editVideoId').value = '';
+      document.getElementById('videoUrlInput').value = '';
+      document.getElementById('videoTitleInput').value = '';
+      document.getElementById('videoThumbInput').value = '';
+      document.getElementById('videoThumbFileInput').value = '';
+      document.getElementById('thumbStatusText').classList.add('hidden');
+      document.getElementById('videoRatioSelect').value = 'horizontal';
+      document.getElementById('videoTagsInput').value = '';
+      document.getElementById('videoExplicitInput').checked = false;
+    };
+
+    // --- CATEGORY MANAGEMENT ---
+    function renderCategorySelectAndList() {
+      const select = document.getElementById('videoCategorySelect');
+      select.innerHTML = categories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+
+      const list = document.getElementById('categoryManageList');
+      list.innerHTML = categories.map(c => {
+        const count = videos.filter(v => v.category === c).length;
+        return `
+          <div class="px-4 py-2.5 flex items-center justify-between text-xs">
+            <div>
+              <span class="text-[#f5f2ed] font-medium">${escapeHTML(c)}</span>
+              <span class="text-[#6e675f] ml-2">(${count})</span>
+            </div>
+            ${
+              categories.length > 1
+                ? `<button onclick="deleteCategory('${c.replace(/'/g, "\\'")}')" class="text-rose-400 hover:underline cursor-pointer">Hapus</button>`
+                : '<span class="text-[#6e675f]">Default</span>'
+            }
+          </div>`;
+      }).join('');
+    }
+
+    async function syncCategoriesToCloud(newList) {
+      await setDoc(doc(db, 'settings', 'categories'), { list: newList });
+    }
+
+    window.quickAddCategory = async () => {
+      const name = prompt('Nama kategori baru:');
+      if (!name || !name.trim()) return;
+      const cleanName = name.trim();
+      if (!categories.includes(cleanName)) {
+        const updated = [...categories, cleanName];
+        await syncCategoriesToCloud(updated);
+      }
+      setTimeout(() => {
+        document.getElementById('videoCategorySelect').value = cleanName;
+      }, 300);
+    };
+
+    window.addCategoryFromTab = async () => {
+      const input = document.getElementById('newCategoryInput');
+      const cleanName = input.value.trim();
+      if (!cleanName) return;
+      if (categories.includes(cleanName)) return alert('Kategori sudah ada.');
+      const updated = [...categories, cleanName];
+      input.value = '';
+      await syncCategoriesToCloud(updated);
+    };
+
+    window.deleteCategory = async (catName) => {
+      if (!confirm(`Hapus kategori "${catName}"?`)) return;
+      const updated = categories.filter(c => c !== catName);
+      if (selectedCategory === catName) selectedCategory = 'ALL';
+      currentPage = 1;
+      await syncCategoriesToCloud(updated);
+    };
+
+    window.exportData = () => {
+      const payload = { exportedAt: new Date().toISOString(), categories, videos };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `streambase99-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+  </script>
+</body>
+</html>
