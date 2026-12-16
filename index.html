@@ -299,7 +299,7 @@
 
     /* --- VERTICAL SNAP FEED MODE --- */
     .feed-mode-container {
-      height: calc(100vh - 125px);
+      height: calc(100vh - 155px);
       overflow-y: auto;
       scroll-snap-type: y mandatory;
       scroll-behavior: smooth;
@@ -309,9 +309,9 @@
       padding-bottom: 2rem;
     }
     .feed-mode-card {
-      flex: 0 0 calc(100vh - 145px) !important;
-      height: calc(100vh - 145px) !important;
-      min-height: calc(100vh - 145px) !important;
+      flex: 0 0 calc(100vh - 175px) !important;
+      height: calc(100vh - 175px) !important;
+      min-height: calc(100vh - 175px) !important;
       aspect-ratio: auto !important;
       grid-column: auto !important;
       grid-row: auto !important;
@@ -335,6 +335,10 @@
       border: none !important;
       background: #000 !important;
     }
+
+    /* Hide scrollbar cleanly on horizontal filter strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-[#9e8267]/30 selection:text-white">
@@ -393,9 +397,9 @@
       </div>
     </div>
 
-    <!-- Filter & Mode Strip -->
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 overflow-x-auto py-0.5" id="categoryFilterBar"></div>
+    <!-- Category Filter & Mode Strip -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="categoryFilterBar"></div>
 
       <div class="flex items-center gap-1.5 shrink-0">
         <button
@@ -414,6 +418,11 @@
           <span id="explicitToggleText">18+</span>
         </button>
       </div>
+    </div>
+
+    <!-- Tag Filter Strip (Di bawah kategori, muncul otomatis bila ada tag) -->
+    <div id="tagFilterWrapper" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="tagFilterBar"></div>
     </div>
   </header>
 
@@ -689,12 +698,14 @@
     let categories = ['Umum'];
     let videos = [];
     let selectedCategory = 'ALL';
+    let selectedTag = 'ALL';
     let searchQuery = '';
     let showExplicit = false;
     let isFeedMode = false;
     let forceAllMeta = false;
     let activePlayingId = null;
     let currentPage = 1;
+    let pendingCategoryForEdit = null;
 
     // --- DETEKSI KLIK / FOCUS PADA IFRAME UNTUK MEMUNCULKAN METADATA SAAT PLAY ---
     window.addEventListener('blur', () => {
@@ -936,8 +947,12 @@
 
     // --- AUTH ACTIONS ---
     window.handleAdminClick = () => {
-      if (currentUser) toggleAdminModal(true);
-      else toggleLoginModal(true);
+      if (currentUser) {
+        resetVideoForm();
+        toggleAdminModal(true);
+      } else {
+        toggleLoginModal(true);
+      }
     };
 
     window.toggleLoginModal = (show) => {
@@ -959,6 +974,7 @@
       try {
         await signInWithEmailAndPassword(auth, email, pass);
         toggleLoginModal(false);
+        resetVideoForm();
         toggleAdminModal(true);
       } catch (err) {
         errEl.textContent = 'Email atau password salah.';
@@ -1204,6 +1220,66 @@
       bar.innerHTML = html;
     }
 
+    function renderTagFilters() {
+      const wrapper = document.getElementById('tagFilterWrapper');
+      const bar = document.getElementById('tagFilterBar');
+      const visibleBase = getVisibleBaseVideos();
+
+      // Ambil tag dari video yang sesuai kategori aktif (atau semua jika 'ALL')
+      const scopeVideos = selectedCategory === 'ALL'
+        ? visibleBase
+        : visibleBase.filter(v => v.category === selectedCategory);
+
+      const tagCounts = new Map();
+      scopeVideos.forEach(v => {
+        (v.tags || []).forEach(rawTag => {
+          const cleanTag = String(rawTag || '').trim().toLowerCase().replace(/^#/, '');
+          if (cleanTag) {
+            tagCounts.set(cleanTag, (tagCounts.get(cleanTag) || 0) + 1);
+          }
+        });
+      });
+
+      const sortedTags = Array.from(tagCounts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(entry => entry[0]);
+
+      if (selectedTag !== 'ALL' && !sortedTags.includes(selectedTag)) {
+        selectedTag = 'ALL';
+      }
+
+      if (sortedTags.length === 0) {
+        wrapper.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+
+      let html = `
+        <button onclick="setTagFilter('ALL')" class="px-2.5 py-0.5 rounded-md text-[10px] font-medium whitespace-nowrap transition cursor-pointer ${
+          selectedTag === 'ALL'
+            ? 'bg-[#211e1b] text-[#e0cbb6] border border-[#9e8267]/60'
+            : 'bg-transparent text-[#6e675f] hover:text-[#c7bfb6] border border-[#24201c]'
+        }">
+          #Semua
+        </button>`;
+
+      sortedTags.forEach(tag => {
+        const active = selectedTag === tag;
+        html += `
+          <button onclick="setTagFilter('${tag.replace(/'/g, "\'")}')" class="px-2.5 py-0.5 rounded-md text-[10px] font-medium whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-[#9e8267]/25 text-[#f5f2ed] border border-[#9e8267]'
+              : 'bg-[#171513]/70 text-[#8a8177] hover:text-[#e0cbb6] border border-[#24201c]'
+          }">
+            #${escapeHTML(tag)}
+          </button>`;
+      });
+
+      bar.innerHTML = html;
+    }
+
     let viewportObserver = null;
 
     function renderVideos() {
@@ -1214,13 +1290,15 @@
 
       const filtered = visibleBase.filter(v => {
         const matchCat = selectedCategory === 'ALL' || v.category === selectedCategory;
+        const normalizedTags = (v.tags || []).map(t => String(t || '').trim().toLowerCase().replace(/^#/, ''));
+        const matchTag = selectedTag === 'ALL' || normalizedTags.includes(selectedTag);
         const q = searchQuery.toLowerCase().replace(/^#/, '');
         const matchSearch =
           !q ||
           (v.title || '').toLowerCase().includes(q) ||
           (v.category || '').toLowerCase().includes(q) ||
-          (v.tags || []).some(t => t.toLowerCase().includes(q));
-        return matchCat && matchSearch;
+          normalizedTags.some(t => t.includes(q));
+        return matchCat && matchTag && matchSearch;
       });
 
       if (filtered.length === 0) {
@@ -1336,14 +1414,27 @@
     function refreshAll() {
       updateExplicitButtonUI();
       renderCategoryFilters();
+      renderTagFilters();
       renderVideos();
       renderCategorySelectAndList();
     }
 
     // --- FILTER EXPORTS ---
-    window.setCategoryFilter = (cat) => { selectedCategory = cat; currentPage = 1; refreshAll(); };
+    window.setCategoryFilter = (cat) => {
+      selectedCategory = cat;
+      selectedTag = 'ALL';
+      currentPage = 1;
+      refreshAll();
+    };
+    window.setTagFilter = (tag) => {
+      selectedTag = (selectedTag === tag && tag !== 'ALL') ? 'ALL' : tag;
+      currentPage = 1;
+      renderTagFilters();
+      renderVideos();
+    };
     window.resetFilters = () => {
       selectedCategory = 'ALL';
+      selectedTag = 'ALL';
       searchQuery = '';
       currentPage = 1;
       document.getElementById('searchInput').value = '';
@@ -1370,7 +1461,11 @@
         renderCategorySelectAndList();
         modal.classList.remove('hidden');
       } else {
-        resetVideoForm();
+        // Jangan reset form saat menutup modal jika sedang mode edit agar tidak terhapus tidak sengaja
+        if (!document.getElementById('editVideoId').value) {
+          resetVideoForm();
+        }
+        pendingCategoryForEdit = null;
         modal.classList.add('hidden');
       }
     };
@@ -1422,6 +1517,7 @@
 
         if (id) {
           await updateDoc(doc(db, 'videos', id), { url, title, thumbnail, category, aspectRatio, tags, isExplicit });
+          // Tetap pertahankan isi form edit (kategori, tag, judul, dll.) setelah disimpan
         } else {
           await addDoc(collection(db, 'videos'), {
             url,
@@ -1433,8 +1529,8 @@
             isExplicit,
             createdAt: Date.now()
           });
+          resetVideoForm();
         }
-        resetVideoForm();
         toggleAdminModal(false);
       } catch (err) {
         alert('Gagal menyimpan: ' + err.message);
@@ -1449,13 +1545,14 @@
       const v = videos.find(item => item.id === id);
       if (!v) return;
       switchAdminTab('video');
+      pendingCategoryForEdit = v.category || categories[0] || 'Umum';
       renderCategorySelectAndList();
       document.getElementById('modalTitle').textContent = 'Edit Arsip';
       document.getElementById('editVideoId').value = v.id;
       document.getElementById('videoUrlInput').value = extractCleanUrl(v.url);
-      document.getElementById('videoTitleInput').value = v.title;
+      document.getElementById('videoTitleInput').value = v.title || '';
       document.getElementById('videoThumbInput').value = v.thumbnail || '';
-      document.getElementById('videoCategorySelect').value = v.category;
+      document.getElementById('videoCategorySelect').value = pendingCategoryForEdit;
       document.getElementById('videoRatioSelect').value = v.aspectRatio === 'vertical' ? 'vertical' : 'horizontal';
       document.getElementById('videoTagsInput').value = (v.tags || []).join(', ');
       document.getElementById('videoExplicitInput').checked = Boolean(v.isExplicit);
@@ -1474,6 +1571,7 @@
     };
 
     window.resetVideoForm = () => {
+      pendingCategoryForEdit = null;
       document.getElementById('modalTitle').textContent = 'Tambah Arsip Video';
       document.getElementById('editVideoId').value = '';
       document.getElementById('videoUrlInput').value = '';
@@ -1489,7 +1587,19 @@
     // --- CATEGORY MANAGEMENT ---
     function renderCategorySelectAndList() {
       const select = document.getElementById('videoCategorySelect');
-      select.innerHTML = categories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+      // Pertahankan kategori yang sedang dipilih di dropdown (atau yang sedang diedit)
+      const preservedValue = pendingCategoryForEdit || select.value;
+
+      const optionValues = [...categories];
+      if (preservedValue && !optionValues.includes(preservedValue)) {
+        optionValues.push(preservedValue);
+      }
+
+      select.innerHTML = optionValues.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+
+      if (preservedValue && optionValues.includes(preservedValue)) {
+        select.value = preservedValue;
+      }
 
       const list = document.getElementById('categoryManageList');
       list.innerHTML = categories.map(c => {
@@ -1517,13 +1627,13 @@
       const name = prompt('Nama kategori baru:');
       if (!name || !name.trim()) return;
       const cleanName = name.trim();
+      pendingCategoryForEdit = cleanName;
       if (!categories.includes(cleanName)) {
         const updated = [...categories, cleanName];
         await syncCategoriesToCloud(updated);
       }
-      setTimeout(() => {
-        document.getElementById('videoCategorySelect').value = cleanName;
-      }, 300);
+      renderCategorySelectAndList();
+      document.getElementById('videoCategorySelect').value = cleanName;
     };
 
     window.addCategoryFromTab = async () => {
