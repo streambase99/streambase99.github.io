@@ -32,38 +32,36 @@
     ::-webkit-scrollbar-thumb { background: #332e29; border-radius: 99px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent-bronze); }
 
-    /* --- BENTO GRID ARCHITECTURE (4 BLOK PER PAGE: VERTICAL = 1 BLOK 4:6, LANDSCAPE = 2 BLOK 8:6) --- */
+    /* --- BENTO GRID ARCHITECTURE (8 BLOK PER PAGE: 4 BLOK ATAS + 4 BLOK BAWAH | VERTICAL = 1 BLOK 4:6, LANDSCAPE = 2 BLOK 8:6) --- */
     .bento-grid {
       display: grid;
-      grid-template-columns: repeat(1, minmax(0, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: 220px;
+      gap: 10px;
       grid-auto-flow: dense;
     }
 
-    /* Mobile: proporsi 8:6 (Landscape) & 4:6 (Vertical) */
+    /* Mobile: Grid Bento 2 kolom padat agar struktur bento jelas berbeda dari Feed 1 kolom */
     .bento-card.ratio-horizontal {
-      aspect-ratio: 8 / 6;
-      min-height: unset;
+      grid-column: span 2;
+      grid-row: span 1;
     }
     .bento-card.ratio-vertical {
-      aspect-ratio: 4 / 6;
-      max-height: 78vh;
-      min-height: unset;
+      grid-column: span 1;
+      grid-row: span 1;
     }
 
     @media (min-width: 768px) {
       .bento-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        grid-auto-rows: 420px;
+        grid-auto-rows: 340px;
+        gap: 14px;
       }
       .bento-card.ratio-horizontal {
-        aspect-ratio: auto;
         grid-column: span 2;
         grid-row: span 1;
       }
       .bento-card.ratio-vertical {
-        aspect-ratio: auto;
-        max-height: none;
         grid-column: span 1;
         grid-row: span 1;
       }
@@ -71,7 +69,7 @@
 
     @media (min-width: 1200px) {
       .bento-grid {
-        grid-auto-rows: 480px;
+        grid-auto-rows: 390px;
       }
     }
 
@@ -82,7 +80,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 14px;
       overflow: hidden;
-      min-height: 220px;
+      min-height: 180px;
       transition: border-color 0.3s ease, transform 0.3s ease;
     }
 
@@ -192,8 +190,8 @@
     .lazy-play-btn {
       position: relative;
       z-index: 10;
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       border-radius: 99px;
       background: rgba(14, 13, 12, 0.72);
       backdrop-filter: blur(8px);
@@ -202,10 +200,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      font-size: 14px;
       padding-left: 3px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    @media (min-width: 768px) {
+      .lazy-play-btn {
+        width: 48px;
+        height: 48px;
+        font-size: 16px;
+      }
     }
 
     .lazy-facade:hover .lazy-play-btn {
@@ -222,16 +228,23 @@
       left: 0;
       right: 0;
       z-index: 20;
-      padding: 14px 16px 28px;
-      background: linear-gradient(to bottom, rgba(10, 9, 8, 0.88) 0%, rgba(10, 9, 8, 0.45) 65%, transparent 100%);
+      padding: 10px 12px 24px;
+      background: linear-gradient(to bottom, rgba(10, 9, 8, 0.9) 0%, rgba(10, 9, 8, 0.5) 65%, transparent 100%);
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       opacity: 0;
       transform: translateY(-6px);
       pointer-events: none;
       transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    @media (min-width: 768px) {
+      .meta-overlay-top {
+        padding: 14px 16px 28px;
+        gap: 10px;
+      }
     }
 
     .bento-card.is-playing .meta-overlay-top,
@@ -244,17 +257,17 @@
     /* Subtle corner indicator sebelum di-play */
     .idle-dot {
       position: absolute;
-      top: 12px;
-      right: 12px;
+      top: 8px;
+      right: 8px;
       z-index: 15;
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border-radius: 99px;
       background: rgba(14, 13, 12, 0.55);
       backdrop-filter: blur(6px);
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: var(--text-muted);
-      font-size: 11px;
+      font-size: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -262,6 +275,17 @@
       opacity: 0.7;
       transition: opacity 0.2s ease, background 0.2s ease;
     }
+
+    @media (min-width: 768px) {
+      .idle-dot {
+        top: 12px;
+        right: 12px;
+        width: 26px;
+        height: 26px;
+        font-size: 11px;
+      }
+    }
+
     .idle-dot:hover {
       opacity: 1;
       background: rgba(158, 130, 103, 0.35);
@@ -289,6 +313,8 @@
       height: calc(100vh - 145px) !important;
       min-height: calc(100vh - 145px) !important;
       aspect-ratio: auto !important;
+      grid-column: auto !important;
+      grid-row: auto !important;
       max-width: 540px;
       width: 100%;
       margin: 0 auto;
@@ -657,7 +683,7 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    const BENTO_SLOTS_PER_PAGE = 4; // Maksimal 4 blok per halaman (Landscape = 2 blok, Vertical = 1 blok)
+    const BENTO_SLOTS_PER_PAGE = 8; // Maksimal 8 blok per halaman (2 baris x 4 blok: Landscape = 2 blok, Vertical = 1 blok)
 
     let currentUser = null;
     let categories = ['Umum'];
@@ -1166,7 +1192,7 @@
       categories.forEach(cat => {
         const active = selectedCategory === cat;
         html += `
-          <button onclick="setCategoryFilter('${cat.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+          <button onclick="setCategoryFilter('${cat.replace(/'/g, "\'")}')" class="px-3 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
             active
               ? 'bg-[#9e8267] text-[#110f0d] font-semibold'
               : 'bg-[#171513] text-[#9c948b] hover:text-[#f5f2ed] border border-[#2a2622]'
@@ -1264,7 +1290,7 @@
                   ${explicitBadge}
                   ${dateStr ? `<span class="text-[10px] text-[#9c948b]">${dateStr}</span>` : ''}
                 </div>
-                <h3 class="text-sm sm:text-base font-semibold text-[#f5f2ed] leading-snug line-clamp-2 drop-shadow">
+                <h3 class="text-xs sm:text-base font-semibold text-[#f5f2ed] leading-snug line-clamp-2 drop-shadow">
                   ${escapeHTML(v.title)}
                 </h3>
               </div>
@@ -1476,7 +1502,7 @@
             </div>
             ${
               categories.length > 1
-                ? `<button onclick="deleteCategory('${c.replace(/'/g, "\\'")}')" class="text-rose-400 hover:underline cursor-pointer">Hapus</button>`
+                ? `<button onclick="deleteCategory('${c.replace(/'/g, "\'")}')" class="text-rose-400 hover:underline cursor-pointer">Hapus</button>`
                 : '<span class="text-[#6e675f]">Default</span>'
             }
           </div>`;
