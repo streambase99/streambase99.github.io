@@ -901,11 +901,7 @@
       } catch (e) {}
 
       if (!autoTitle) {
-        if (platform === 'HLS Stream') {
-        return `<video id="hls-video-${videoId}" controls ${autoplayAttr} playsinline preload="metadata" onplay="setCardPlayingState('${videoId}', true)" onpause="setCardPlayingState('${videoId}', false)"></video>`;
-      }
-
-      if (platform === 'Direct Video') {
+        if (platform === 'Direct Video' || platform === 'HLS Stream') {
           try {
             const pathname = new URL(cleanUrl).pathname;
             const filename = decodeURIComponent(pathname.split('/').pop() || '').replace(/\.[^/.]+$/, '');
