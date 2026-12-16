@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Streambase 99</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -525,7 +526,7 @@
           <input
             type="text"
             id="videoUrlInput"
-            placeholder="Paste URL (/e/..., MP4, twimg, Telegram t.me/..., Drive, Sosmed)..."
+            placeholder="Paste URL (.m3u8, MP4, /e/..., twimg, Telegram t.me/..., Drive, Sosmed)..."
             class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
             required
           />
@@ -831,6 +832,9 @@
       container.dataset.loaded = '1';
       const platform = detectPlatform(v.url);
       container.innerHTML = buildEmbedHTML(v.url, platform, v.id, autoStart);
+      if (platform === 'HLS Stream') {
+        initHlsPlayer(v.id, extractCleanUrl(v.url), autoStart);
+      }
       if (autoStart) setCardPlayingState(videoId, true);
       setTimeout(triggerEmbedScripts, 100);
     };
@@ -889,7 +893,11 @@
       } catch (e) {}
 
       if (!autoTitle) {
-        if (platform === 'Direct Video') {
+        if (platform === 'HLS Stream') {
+        return `<video id="hls-video-${videoId}" controls ${autoplayAttr} playsinline preload="metadata" onplay="setCardPlayingState('${videoId}', true)" onpause="setCardPlayingState('${videoId}', false)"></video>`;
+      }
+
+      if (platform === 'Direct Video') {
           try {
             const pathname = new URL(cleanUrl).pathname;
             const filename = decodeURIComponent(pathname.split('/').pop() || '').replace(/\.[^/.]+$/, '');
@@ -1049,6 +1057,7 @@
     // --- PLATFORM DETECTOR & EMBED BUILDER ---
     function detectPlatform(url) {
       const u = url.toLowerCase();
+      if (/\.m3u8(\?.*)?$/i.test(u) || u.includes('.m3u8')) return 'HLS Stream';
       if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(u)) return 'Direct Video';
       if (u.includes('t.me/') || u.includes('telegram.me/')) return 'Telegram';
       if (u.includes('vydara.')) return 'Vydara';
@@ -1094,6 +1103,49 @@
       `;
     }
 
+    function initHlsPlayer(videoId, m3u8Url, autoStart) {
+      const videoEl = document.getElementById(`hls-video-${videoId}`);
+      if (!videoEl) return;
+
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          backBufferLength: 30
+        });
+        hls.loadSource(m3u8Url);
+        hls.attachMedia(videoEl);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (autoStart) {
+            videoEl.play().catch(() => {});
+          }
+        });
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              const slot = document.getElementById(`player-slot-${videoId}`);
+              if (slot) {
+                slot.innerHTML = `
+                  <div class="flex flex-col items-center justify-center gap-2 p-4 text-center">
+                    <p class="text-[11px] text-[#9c948b]">Stream dibatasi CORS atau token URL kedaluwarsa.</p>
+                    <a href="${escapeHTML(m3u8Url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#9e8267] text-[#110f0d] text-xs font-semibold">Buka Stream ↗</a>
+                  </div>`;
+              }
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              hls.destroy();
+            }
+          }
+        });
+      } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        videoEl.src = m3u8Url;
+        if (autoStart) {
+          videoEl.play().catch(() => {});
+        }
+      }
+    }
+
     function buildEmbedHTML(rawUrl, platform, videoId, autoStart = false) {
       const url = extractCleanUrl(rawUrl);
       const cleanUrl = url.split('?')[0];
@@ -1101,6 +1153,10 @@
       const autoplayAttr = autoStart ? 'autoplay' : '';
 
       const fullAllowAttrs = `allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true" allow="autoplay; fullscreen; picture-in-picture; encrypted-media"`;
+
+      if (platform === 'HLS Stream') {
+        return `<video id="hls-video-${videoId}" controls ${autoplayAttr} playsinline preload="metadata" onplay="setCardPlayingState('${videoId}', true)" onpause="setCardPlayingState('${videoId}', false)"></video>`;
+      }
 
       if (platform === 'Direct Video') {
         if (url.includes('twimg.com')) {
