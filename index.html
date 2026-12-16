@@ -694,6 +694,14 @@
     const db = getFirestore(app);
 
     const BENTO_SLOTS_PER_PAGE = 8; // Maksimal 8 blok per halaman (2 baris x 4 blok: Landscape = 2 blok, Vertical = 1 blok)
+    // Ganti URL di bawah ini dengan URL Cloudflare Worker milikmu (contoh: 'https://hls-proxy.nama-kamu.workers.dev')
+    const HLS_PROXY_URL = 'https://hls-proxy.dendisetiadi007.workers.dev';
+
+    function getProxiedHlsUrl(rawM3u8Url) {
+      if (!HLS_PROXY_URL) return rawM3u8Url;
+      const base = HLS_PROXY_URL.replace(/\/+$/, '');
+      return `${base}/?url=${encodeURIComponent(rawM3u8Url)}`;
+    }
 
     let currentUser = null;
     let categories = ['Umum'];
@@ -1106,6 +1114,7 @@
     function initHlsPlayer(videoId, m3u8Url, autoStart) {
       const videoEl = document.getElementById(`hls-video-${videoId}`);
       if (!videoEl) return;
+      const targetStreamUrl = getProxiedHlsUrl(m3u8Url);
 
       if (window.Hls && Hls.isSupported()) {
         const hls = new Hls({
@@ -1113,7 +1122,7 @@
           lowLatencyMode: false,
           backBufferLength: 30
         });
-        hls.loadSource(m3u8Url);
+        hls.loadSource(targetStreamUrl);
         hls.attachMedia(videoEl);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (autoStart) {
@@ -1125,9 +1134,12 @@
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
               const slot = document.getElementById(`player-slot-${videoId}`);
               if (slot) {
+                const hint = !HLS_PROXY_URL
+                  ? 'Isi HLS_PROXY_URL dengan URL Cloudflare Worker untuk melewati CORS.'
+                  : 'Stream dibatasi CORS atau token URL kedaluwarsa.';
                 slot.innerHTML = `
                   <div class="flex flex-col items-center justify-center gap-2 p-4 text-center">
-                    <p class="text-[11px] text-[#9c948b]">Stream dibatasi CORS atau token URL kedaluwarsa.</p>
+                    <p class="text-[11px] text-[#9c948b]">${hint}</p>
                     <a href="${escapeHTML(m3u8Url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[#9e8267] text-[#110f0d] text-xs font-semibold">Buka Stream ↗</a>
                   </div>`;
               }
@@ -1139,7 +1151,7 @@
           }
         });
       } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
-        videoEl.src = m3u8Url;
+        videoEl.src = targetStreamUrl;
         if (autoStart) {
           videoEl.play().catch(() => {});
         }
