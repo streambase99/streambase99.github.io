@@ -925,12 +925,13 @@ window.captureAutoThumbnail = () => {
 
   video.addEventListener('seeked', grabFrame, { once: true });
 
-  const startSeek = () => {
-    const targetTime = video.duration && video.duration > 12
-      ? 12
-      : (video.duration ? Math.max(0.1, video.duration / 2) : 12);
+   const startSeek = () => {
+    const targetTime = video.duration && video.duration > 30
+      ? 30
+      : (video.duration ? Math.max(0.1, video.duration / 2) : 30);
     video.currentTime = targetTime;
   };
+
 
   const proxiedUrl = getProxiedHlsUrl(cleanUrl);
 
