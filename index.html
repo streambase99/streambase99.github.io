@@ -550,27 +550,37 @@
               Thumbnail <span class="normal-case text-[#6e675f]">(Opsional — URL / File)</span>
             </label>
             <div class="flex gap-1.5">
-              <input
-                type="text"
-                id="videoThumbInput"
-                placeholder="Kosongkan untuk auto-load..."
-                class="flex-1 min-w-0 bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
-              />
-              <label
-                for="videoThumbFileInput"
-                class="shrink-0 bg-[#211e1b] hover:bg-[#2e2925] text-[#d6c3b0] border border-[#332e29] px-3 py-2 rounded-lg text-xs font-medium cursor-pointer flex items-center"
-                title="Pilih gambar dari perangkat (otomatis dikompres ke Firebase)"
-              >
-                Pilih File
-              </label>
-              <input
-                type="file"
-                id="videoThumbFileInput"
-                accept="image/*"
-                class="hidden"
-                onchange="handleThumbFileSelect(event)"
-              />
-            </div>
+  <input
+    type="text"
+    id="videoThumbInput"
+    placeholder="Kosongkan untuk auto-load..."
+    class="flex-1 min-w-0 bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+  />
+  <button
+    type="button"
+    onclick="captureAutoThumbnail()"
+    id="autoThumbBtn"
+    class="shrink-0 bg-[#211e1b] hover:bg-[#2e2925] text-[#d6c3b0] border border-[#332e29] px-2.5 py-2 rounded-lg text-xs font-medium cursor-pointer"
+    title="Ambil screenshot detik ke-12 (khusus .m3u8 lewat Worker)"
+  >
+    Auto
+  </button>
+  <label
+    for="videoThumbFileInput"
+    class="shrink-0 bg-[#211e1b] hover:bg-[#2e2925] text-[#d6c3b0] border border-[#332e29] px-3 py-2 rounded-lg text-xs font-medium cursor-pointer flex items-center"
+    title="Pilih gambar dari perangkat (otomatis dikompres ke Firebase)"
+  >
+    Pilih File
+  </label>
+  <input
+    type="file"
+    id="videoThumbFileInput"
+    accept="image/*"
+    class="hidden"
+    onchange="handleThumbFileSelect(event)"
+  />
+</div>
+
             <p id="thumbStatusText" class="text-[10px] text-[#8a8177] mt-1 hidden"></p>
           </div>
         </div>
@@ -837,6 +847,115 @@
       };
       reader.readAsDataURL(file);
     };
+    // --- AUTO SCREENSHOT THUMBNAIL (KHUSUS .M3U8 / HLS LEWAT WORKER, DETIK KE-12) ---
+window.captureAutoThumbnail = () => {
+  const rawUrl = document.getElementById('videoUrlInput').value.trim();
+  if (!rawUrl) return alert('Isi URL Video terlebih dahulu.');
+
+  const cleanUrl = extractCleanUrl(rawUrl);
+  const platform = detectPlatform(cleanUrl);
+  const statusEl = document.getElementById('thumbStatusText');
+  const btn = document.getElementById('autoThumbBtn');
+
+  if (platform !== 'HLS Stream') {
+    return alert('Tombol Auto khusus untuk stream HLS (.m3u8) yang lewat Worker.');
+  }
+
+  btn.disabled = true;
+  btn.textContent = '...';
+  statusEl.textContent = 'Memuat stream HLS untuk detik ke-12...';
+  statusEl.classList.remove('hidden');
+
+  const video = document.createElement('video');
+  video.crossOrigin = 'anonymous';
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+
+  let hlsInstance = null;
+
+  const cleanup = () => {
+    if (hlsInstance) {
+      hlsInstance.destroy();
+      hlsInstance = null;
+    }
+    video.removeAttribute('src');
+    video.load();
+    video.remove();
+    btn.disabled = false;
+    btn.textContent = 'Auto';
+  };
+
+  const grabFrame = () => {
+    try {
+      const maxDim = 540;
+      let w = video.videoWidth || 640;
+      let h = video.videoHeight || 360;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      document.getElementById('videoThumbInput').value = dataUrl;
+      const approxKB = Math.round((dataUrl.length * 3) / 4 / 1024);
+      statusEl.textContent = `Frame detik ke-${Math.round(video.currentTime)} berhasil (${approxKB} KB • ${w}×${h}px)`;
+    } catch (err) {
+      statusEl.textContent = 'Gagal: CORS Worker belum mengizinkan akses frame canvas.';
+    } finally {
+      cleanup();
+    }
+  };
+
+  video.onerror = () => {
+    statusEl.textContent = 'Gagal memuat video dari Worker.';
+    cleanup();
+  };
+
+  video.addEventListener('seeked', grabFrame, { once: true });
+
+  const startSeek = () => {
+    const targetTime = video.duration && video.duration > 12
+      ? 12
+      : (video.duration ? Math.max(0.1, video.duration / 2) : 12);
+    video.currentTime = targetTime;
+  };
+
+  const proxiedUrl = getProxiedHlsUrl(cleanUrl);
+
+  if (window.Hls && Hls.isSupported()) {
+    hlsInstance = new Hls({ enableWorker: true });
+    hlsInstance.loadSource(proxiedUrl);
+    hlsInstance.attachMedia(video);
+    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.addEventListener('loadedmetadata', startSeek, { once: true });
+    });
+    hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+      if (data.fatal) {
+        statusEl.textContent = 'Gagal memuat HLS stream (cek URL / Worker).';
+        cleanup();
+      }
+    });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = proxiedUrl;
+    video.addEventListener('loadedmetadata', startSeek, { once: true });
+  } else {
+    statusEl.textContent = 'Browser tidak mendukung pemutaran HLS.';
+    cleanup();
+  }
+};
+
 
     // --- PLAYER ACTIVATION ---
     window.activatePlayer = (videoId, autoStart = true) => {
