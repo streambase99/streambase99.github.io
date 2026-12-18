@@ -604,15 +604,21 @@
             </select>
           </div>
 
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Tags (Pencarian)</label>
-            <input
-              type="text"
-              id="videoTagsInput"
-              placeholder="tag1, tag2"
-              class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
-            />
-          </div>
+          <div class="relative">
+  <label class="block text-[11px] uppercase tracking-wider text-[#9c948b] mb-1.5">Tags (Pencarian)</label>
+  <input
+    type="text"
+    id="videoTagsInput"
+    placeholder="tag1, tag2"
+    autocomplete="off"
+    class="w-full bg-[#0e0d0c] border border-[#2a2622] rounded-lg px-3.5 py-2 text-sm text-[#f5f2ed] focus:outline-none focus:border-[#9e8267]"
+  />
+  <div
+    id="tagSuggestions"
+    class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-[#1c1916] border border-[#332e29] rounded-lg shadow-xl max-h-40 overflow-y-auto divide-y divide-[#2a2622]"
+  ></div>
+</div>
+
         </div>
 
         <div class="bg-[#0e0d0c] border border-[#2a2622] rounded-xl p-3.5 flex items-center justify-between gap-3">
@@ -1510,6 +1516,114 @@
       currentPage = 1;
       renderVideos();
     });
+    // --- TAG AUTOCOMPLETE SUGGESTION (DENGAN NAVIGASI KEYBOARD) ---
+const tagInputEl = document.getElementById('videoTagsInput');
+const tagSuggestEl = document.getElementById('tagSuggestions');
+let activeTagSuggestIndex = -1;
+let currentTagMatches = [];
+
+function getAllExistingTags() {
+  const tagCounts = new Map();
+  videos.forEach(v => {
+    (v.tags || []).forEach(rawTag => {
+      const clean = String(rawTag || '').trim().toLowerCase().replace(/^#/, '');
+      if (clean) tagCounts.set(clean, (tagCounts.get(clean) || 0) + 1);
+    });
+  });
+  return Array.from(tagCounts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(entry => entry[0]);
+}
+
+function highlightActiveTagItem() {
+  const items = tagSuggestEl.querySelectorAll('button[data-suggest-idx]');
+  items.forEach((btn, idx) => {
+    const isActive = idx === activeTagSuggestIndex;
+    btn.classList.toggle('bg-[#9e8267]/30', isActive);
+    btn.classList.toggle('text-white', isActive);
+    btn.classList.toggle('text-[#d6c3b0]', !isActive);
+    if (isActive) {
+      btn.scrollIntoView({ block: 'nearest' });
+    }
+  });
+}
+
+function updateTagSuggestions() {
+  const parts = tagInputEl.value.split(',');
+  const activeQuery = (parts[parts.length - 1] || '').trim().toLowerCase().replace(/^#/, '');
+  const alreadyTyped = parts
+    .slice(0, -1)
+    .map(t => t.trim().toLowerCase().replace(/^#/, ''))
+    .filter(Boolean);
+
+  const allTags = getAllExistingTags();
+  currentTagMatches = allTags.filter(t =>
+    !alreadyTyped.includes(t) &&
+    (!activeQuery || t.includes(activeQuery))
+  ).slice(0, 8);
+
+  activeTagSuggestIndex = -1;
+
+  if (currentTagMatches.length === 0) {
+    tagSuggestEl.classList.add('hidden');
+    tagSuggestEl.innerHTML = '';
+    return;
+  }
+
+  tagSuggestEl.innerHTML = currentTagMatches.map((tag, idx) => `
+    <button
+      type="button"
+      data-suggest-idx="${idx}"
+      onmousedown="applyTagSuggestion('${tag.replace(/'/g, "\\'")}', event)"
+      onmouseenter="activeTagSuggestIndex = ${idx}; highlightActiveTagItem();"
+      class="w-full text-left px-3 py-2 text-xs text-[#d6c3b0] hover:bg-[#9e8267]/20 hover:text-white transition cursor-pointer flex items-center justify-between"
+    >
+      <span>#${escapeHTML(tag)}</span>
+    </button>
+  `).join('');
+  tagSuggestEl.classList.remove('hidden');
+}
+
+window.applyTagSuggestion = (selectedTag, e) => {
+  if (e) e.preventDefault();
+  const parts = tagInputEl.value.split(',');
+  parts[parts.length - 1] = ` ${selectedTag}`;
+  const cleaned = parts.map(p => p.trim()).filter(Boolean).join(', ') + ', ';
+  tagInputEl.value = cleaned;
+  tagInputEl.focus();
+  updateTagSuggestions();
+};
+
+tagInputEl.addEventListener('keydown', (e) => {
+  if (tagSuggestEl.classList.contains('hidden') || currentTagMatches.length === 0) return;
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    activeTagSuggestIndex = (activeTagSuggestIndex + 1) % currentTagMatches.length;
+    highlightActiveTagItem();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    activeTagSuggestIndex =
+      activeTagSuggestIndex <= 0 ? currentTagMatches.length - 1 : activeTagSuggestIndex - 1;
+    highlightActiveTagItem();
+  } else if (e.key === 'Enter' && activeTagSuggestIndex >= 0) {
+    e.preventDefault();
+    applyTagSuggestion(currentTagMatches[activeTagSuggestIndex]);
+  } else if (e.key === 'Escape') {
+    tagSuggestEl.classList.add('hidden');
+    activeTagSuggestIndex = -1;
+  }
+});
+
+tagInputEl.addEventListener('input', updateTagSuggestions);
+tagInputEl.addEventListener('focus', updateTagSuggestions);
+tagInputEl.addEventListener('blur', () => {
+  setTimeout(() => {
+    tagSuggestEl.classList.add('hidden');
+    activeTagSuggestIndex = -1;
+  }, 120);
+});
+
 
     // --- ADMIN MODAL & CRUD ---
     window.toggleAdminModal = (forceState) => {
