@@ -1021,7 +1021,8 @@ window.captureAutoThumbnail = async () => {
       if (!HLS_PROXY_URL) return '';
       try {
         const base = HLS_PROXY_URL.replace(/\/+$/, '');
-        const res = await fetch(`${base}/?url=${encodeURIComponent(pageUrl)}`);
+        const res = await fetch(`${base}/?url=${encodeURIComponent(pageUrl)}&raw=1`);
+
         if (!res.ok) return '';
 
         const html = await res.text();
@@ -1053,7 +1054,7 @@ window.captureAutoThumbnail = async () => {
           autoThumb = `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
         }
       }
-      // Ambil thumbnail langsung dari halaman sumber (mis. ppp.porn/v/...)
+      
       if (!autoThumb && /\/v\/[a-z0-9_-]+/i.test(cleanUrl)) {
         const foundThumb = await fetchSourceThumbnailViaWorker(cleanUrl);
         if (foundThumb) autoThumb = foundThumb;
