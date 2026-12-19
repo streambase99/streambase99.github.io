@@ -862,15 +862,19 @@ window.captureAutoThumbnail = async () => {
   statusEl.textContent = 'Mencari thumbnail dari halaman sumber...';
   statusEl.classList.remove('hidden');
 
-  // Prioritas 1: Ambil URL gambar langsung dari HTML halaman sumber lewat Worker
-  const sourceThumb = await fetchSourceThumbnailViaWorker(cleanUrl);
-  if (sourceThumb) {
-    document.getElementById('videoThumbInput').value = sourceThumb;
-    statusEl.textContent = 'Thumbnail sumber ditemukan & siap disimpan.';
-    btn.disabled = false;
-    btn.textContent = 'Auto';
-    return;
+  // Prioritas 1: Cari HTML hanya jika BUKAN file video langsung (.mp4 / .m3u8)
+  const isRawMediaFile = /\.(mp4|webm|ogg|mov|m3u8)(\?.*)?$/i.test(cleanUrl);
+  if (!isRawMediaFile) {
+    const sourceThumb = await fetchSourceThumbnailViaWorker(cleanUrl);
+    if (sourceThumb) {
+      document.getElementById('videoThumbInput').value = sourceThumb;
+      statusEl.textContent = 'Thumbnail sumber ditemukan & siap disimpan.';
+      btn.disabled = false;
+      btn.textContent = 'Auto';
+      return;
+    }
   }
+
 
   // Prioritas 2: Jika berupa HLS (.m3u8) atau Direct Video (.mp4 / twimg), ambil screenshot frame
   if (platform !== 'HLS Stream' && platform !== 'Direct Video') {
@@ -887,7 +891,7 @@ window.captureAutoThumbnail = async () => {
   video.crossOrigin = 'anonymous';
   video.muted = true;
   video.playsInline = true;
-  video.preload = 'auto';
+  video.preload = 'metadata';
 
   let hlsInstance = null;
 
