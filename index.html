@@ -999,6 +999,31 @@ window.captureAutoThumbnail = () => {
 
       return text;
     }
+        // --- AMBIL THUMBNAIL DARI HALAMAN SUMBER LEWAT WORKER ---
+    async function fetchSourceThumbnailViaWorker(pageUrl) {
+      if (!HLS_PROXY_URL) return '';
+      try {
+        const base = HLS_PROXY_URL.replace(/\/+$/, '');
+        const res = await fetch(`${base}/?url=${encodeURIComponent(pageUrl)}`);
+        if (!res.ok) return '';
+
+        const html = await res.text();
+
+        // 1. Cari URL preview.m3u8.jpg atau videos_screenshots/... .jpg
+        const previewMatch = html.match(/https?:\/\/[^"'\\\s<>]*videos_screenshots\/[^"'\\\s<>]*\.jpg/i);
+        if (previewMatch && previewMatch[0]) return previewMatch[0];
+
+        // 2. Fallback: cari meta tag og:image
+        const ogMatch =
+          html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+          html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+        if (ogMatch && ogMatch[1]) return ogMatch[1];
+      } catch (e) {
+        console.warn('Gagal ambil thumbnail dari sumber:', e);
+      }
+      return '';
+    }
+
 
     // --- AUTO-METADATA (TITLE & THUMBNAIL) ---
     async function fetchAutoMetadata(cleanUrl, platform) {
@@ -1010,6 +1035,11 @@ window.captureAutoThumbnail = () => {
         if (ytMatch && ytMatch[1]) {
           autoThumb = `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
         }
+      }
+      // Ambil thumbnail langsung dari halaman sumber (mis. ppp.porn/v/...)
+      if (!autoThumb && /\/v\/[a-z0-9_-]+/i.test(cleanUrl)) {
+        const foundThumb = await fetchSourceThumbnailViaWorker(cleanUrl);
+        if (foundThumb) autoThumb = foundThumb;
       }
 
       try {
