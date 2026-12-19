@@ -872,15 +872,16 @@ window.captureAutoThumbnail = async () => {
     return;
   }
 
-  // Prioritas 2: Jika tidak ketemu di HTML & berupa HLS (.m3u8), lanjut screenshot detik ke-30
-  if (platform !== 'HLS Stream') {
+  // Prioritas 2: Jika berupa HLS (.m3u8) atau Direct Video (.mp4 / twimg), ambil screenshot frame
+  if (platform !== 'HLS Stream' && platform !== 'Direct Video') {
     statusEl.textContent = 'Thumbnail tidak ditemukan di halaman sumber.';
     btn.disabled = false;
     btn.textContent = 'Auto';
     return;
   }
 
-  statusEl.textContent = 'Tidak ada di HTML, mengambil screenshot detik ke-30...';
+  statusEl.textContent = 'Mengambil screenshot frame video...';
+
 
   const video = document.createElement('video');
   video.crossOrigin = 'anonymous';
@@ -926,7 +927,7 @@ window.captureAutoThumbnail = async () => {
       const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
       document.getElementById('videoThumbInput').value = dataUrl;
       const approxKB = Math.round((dataUrl.length * 3) / 4 / 1024);
-      statusEl.textContent = `Frame detik ke-${Math.round(video.currentTime)} berhasil (${approxKB} KB • ${w}×${h}px)`;
+      statusEl.textContent = `Frame tengah (detik ke-${Math.round(video.currentTime)}) berhasil (${approxKB} KB • ${w}×${h}px)`;
     } catch (err) {
       statusEl.textContent = 'Gagal: CORS Worker belum mengizinkan akses frame canvas.';
     } finally {
@@ -944,15 +945,20 @@ window.captureAutoThumbnail = async () => {
   }, { once: true });
 
   const startSeek = () => {
-    const targetTime = video.duration && video.duration > 30
-      ? 30
-      : (video.duration ? Math.max(0.1, video.duration / 2) : 30);
+    const targetTime = (video.duration && isFinite(video.duration))
+      ? Math.max(0.1, video.duration / 2)
+      : 1;
     video.currentTime = targetTime;
   };
 
+
   const proxiedUrl = getProxiedHlsUrl(cleanUrl);
 
-  if (window.Hls && Hls.isSupported()) {
+  if (platform === 'Direct Video') {
+    video.src = proxiedUrl;
+    video.addEventListener('loadedmetadata', startSeek, { once: true });
+  } else if (window.Hls && Hls.isSupported()) {
+
     hlsInstance = new Hls({ enableWorker: true });
     hlsInstance.loadSource(proxiedUrl);
     hlsInstance.attachMedia(video);
