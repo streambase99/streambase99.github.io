@@ -847,8 +847,8 @@
       };
       reader.readAsDataURL(file);
     };
-    // --- AUTO SCREENSHOT THUMBNAIL (KHUSUS .M3U8 / HLS LEWAT WORKER, DETIK KE-12) ---
-window.captureAutoThumbnail = () => {
+   // --- AUTO THUMBNAIL (PRIORITAS 1: AMBIL URL DARI HTML SUMBER, PRIORITAS 2: SCREENSHOT .M3U8 DETIK KE-30) ---
+window.captureAutoThumbnail = async () => {
   const rawUrl = document.getElementById('videoUrlInput').value.trim();
   if (!rawUrl) return alert('Isi URL Video terlebih dahulu.');
 
@@ -857,14 +857,30 @@ window.captureAutoThumbnail = () => {
   const statusEl = document.getElementById('thumbStatusText');
   const btn = document.getElementById('autoThumbBtn');
 
-  if (platform !== 'HLS Stream') {
-    return alert('Tombol Auto khusus untuk stream HLS (.m3u8) yang lewat Worker.');
-  }
-
   btn.disabled = true;
   btn.textContent = '...';
-  statusEl.textContent = 'Memuat stream HLS untuk detik ke-12...';
+  statusEl.textContent = 'Mencari thumbnail dari halaman sumber...';
   statusEl.classList.remove('hidden');
+
+  // Prioritas 1: Ambil URL gambar langsung dari HTML halaman sumber lewat Worker
+  const sourceThumb = await fetchSourceThumbnailViaWorker(cleanUrl);
+  if (sourceThumb) {
+    document.getElementById('videoThumbInput').value = sourceThumb;
+    statusEl.textContent = 'Thumbnail sumber ditemukan & siap disimpan.';
+    btn.disabled = false;
+    btn.textContent = 'Auto';
+    return;
+  }
+
+  // Prioritas 2: Jika tidak ketemu di HTML & berupa HLS (.m3u8), lanjut screenshot detik ke-30
+  if (platform !== 'HLS Stream') {
+    statusEl.textContent = 'Thumbnail tidak ditemukan di halaman sumber.';
+    btn.disabled = false;
+    btn.textContent = 'Auto';
+    return;
+  }
+
+  statusEl.textContent = 'Tidak ada di HTML, mengambil screenshot detik ke-30...';
 
   const video = document.createElement('video');
   video.crossOrigin = 'anonymous';
@@ -923,15 +939,16 @@ window.captureAutoThumbnail = () => {
     cleanup();
   };
 
-  video.addEventListener('seeked', grabFrame, { once: true });
+  video.addEventListener('seeked', () => {
+    setTimeout(grabFrame, 250);
+  }, { once: true });
 
-   const startSeek = () => {
+  const startSeek = () => {
     const targetTime = video.duration && video.duration > 30
       ? 30
       : (video.duration ? Math.max(0.1, video.duration / 2) : 30);
     video.currentTime = targetTime;
   };
-
 
   const proxiedUrl = getProxiedHlsUrl(cleanUrl);
 
